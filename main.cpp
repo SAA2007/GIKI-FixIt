@@ -36,6 +36,7 @@ void signIn();
 void studentMenu(int userIndex);
 void workerMenu(int userIndex);
 void adminMenu(int userIndex);
+int countWords(const char* desc);
 void createTask(int userIndex);
 void displayTasks(int userIndex);
 void saveTasks();
@@ -320,6 +321,27 @@ void displayTasks(int userIndex){
     cout << endl;
 }
 
+// Pointer-based word counter (also blocks commas to protect tasks.csv)
+int countWords(const char* desc){
+    int words = 0;
+    bool inWord = false;
+
+    while (*desc != '\0'){
+        if (*desc == ','){
+            return -1; // comma breaks CSV format
+        }
+        if (*desc == ' ' || *desc == '\t' || *desc == '\n'){
+            inWord = false;
+        }
+        else if (inWord == false){
+            inWord = true;
+            words++;
+        }
+        desc++;
+    }
+    return words;
+}
+
  //TODO reordering of functions; doesnt  matter now as prototyped them
 void createTask(int userIndex){
     string temp_taskType, temp_taskDesc;
@@ -332,14 +354,22 @@ void createTask(int userIndex){
 
     if (temp_taskType == "1") temp_taskType = "Plumbing"; else if (temp_taskType == "2") temp_taskType = "Electrical"; else if (temp_taskType == "3") temp_taskType = "Carpentry"; else if (temp_taskType == "4") temp_taskType = "Network"; else if (temp_taskType == "5") temp_taskType = "HVAC";
 
-    cout << "Enter a brief description of your issue: ";
+    cout << "Enter a brief description of your issue (max 20 words, no commas): ";
     cin.ignore(); //ignores left over new line leftover by previous cin
-    getline(cin, temp_taskDesc); //TODO perform validation checks; deal with input spaces issue in cpp
-
-    cout << "Rate the urgency of your task from 1-3 (1 being the least urgent): "; cin >> temp_taskUrgency; //TODO work on datatype of urgency
-    while (temp_taskUrgency != 1 && temp_taskUrgency != 2 && temp_taskUrgency != 3){
-        cout << "Try again!\nSRate the urgency of your task from 1-3 (1 being the least urgent): "; cin >> temp_taskUrgency;
+    getline(cin, temp_taskDesc);
+    int wordCount = countWords(temp_taskDesc.c_str());
+    while (wordCount < 1 || wordCount > 20){
+        cout << "Try again! Enter 1 to 20 words with no commas: ";
+        getline(cin, temp_taskDesc);
+        wordCount = countWords(temp_taskDesc.c_str());
     }
+
+    string temp_urgencyStr;
+    cout << "Rate the urgency of your task from 1-3 (1 being the least urgent): "; cin >> temp_urgencyStr;
+    while (temp_urgencyStr != "1" && temp_urgencyStr != "2" && temp_urgencyStr != "3"){
+        cout << "Try again!\nRate the urgency of your task from 1-3 (1 being the least urgent): "; cin >> temp_urgencyStr;
+    }
+    temp_taskUrgency = stoi(temp_urgencyStr);
 
     temp_allowedHours = (8-2*temp_taskUrgency)*24; //TODO revise formula
 
@@ -355,7 +385,7 @@ void createTask(int userIndex){
     dateCompleted[taskCount] = "N/A"; //use N/A for placeholders for string
     taskType[taskCount] = temp_taskType;
     taskUrgency[taskCount] = temp_taskUrgency;
-    taskStatus[taskCount] = "In-progress";
+    taskStatus[taskCount] = "Pending";
     allowedHours[taskCount] = temp_allowedHours;
     taskRating[taskCount] = 0; //use 0 for placeholders for int
 
@@ -425,7 +455,7 @@ void studentMenu(int userIndex) {
         //TODO add option to create complaint
         cout << "\nSelect '1' to create a task, '2' to load existing tasks, '3' to register a complaint, or '4' to return to main menu: "; cin >> temp_option;
         while (temp_option != "1" && temp_option != "2" && temp_option != "3"  && temp_option != "4"){
-            cout << "Try again!\nSelect '1' to create a task, '2' to load existing tasks, or '3' to register a complaint: "; cin >> temp_option;
+            cout << "Try again!\nSelect '1' to create a task, '2' to load existing tasks, '3' to register a complaint, or '4' to return to main menu: "; cin >> temp_option;
             cout << endl;
         }
 
@@ -452,6 +482,6 @@ void adminMenu(int userIndex) {
     cout << "\nWelcome Admin: " << usernames[userIndex] << endl;
     // TODO (Turn 5 - Abdullah): Add admin oversight options
 
-    cout << "\nThis is the worker menu! Stay tuned for further updates." <<endl;
+    cout << "\nThis is the admin menu! Stay tuned for further updates." <<endl;
 
 }
