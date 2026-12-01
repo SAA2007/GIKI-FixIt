@@ -1,12 +1,14 @@
 // Name : Reg : Quote
 // Syed Abdullah Ahmed : 2026718 : "Why did i think working in a team would be easy."
 // Syed Ibrahim Kashif : 2026727 : "Why did i think working in a team would be easy. (2)"
+// Momin Isam : 2026374 : "This was not the plan."
 
 #include <iostream>
 #include <string>
 #include <fstream>
 #include <sstream>
 #include <ctime>
+#include <iomanip>
 
 using namespace std;
 
@@ -25,7 +27,11 @@ int taskCount = 0;
 
 
 //TODO create parallel arrays for complaints.csv
-
+// create parallel arrays for complaints.csv
+const int MAX_COMPLAINTS = 500;
+string complaintID[MAX_COMPLAINTS], complaintStudent[MAX_COMPLAINTS], complaintTaskID[MAX_COMPLAINTS];
+string complaintText[MAX_COMPLAINTS], complaintDate[MAX_COMPLAINTS], complaintStatus[MAX_COMPLAINTS];
+int complaintCount = 0;
 
 //prototype functions
 string encryptPassword(string password, int index = 0);
@@ -38,14 +44,18 @@ void workerMenu(int userIndex);
 void adminMenu(int userIndex);
 int countWords(const char* desc);
 void createTask(int userIndex);
-void displayTasks(int userIndex);
+void viewStudentTasks(int userIndex);
 void saveTasks();
 void loadTasks();
-
+void saveComplaints();
+void loadComplaints();
+void submitFeedbackComplaint(int userIndex);
+string getCurrentDate();
 
 int main() {
     loadAccounts();
     loadTasks(); //TODO might move this down
+    loadComplaints();
 
     cout << "Welcome to GIKI FixIt!" << endl;
 
@@ -301,26 +311,54 @@ void signIn() {
 }
 
 
-void displayTasks(int userIndex){
-    //TODO output in tabular format using dashes
+void viewStudentTasks(int userIndex) {
     loadTasks();
 
     int temp_count = 0;
-    for (int i=0; i<taskCount; i++){
-        if (studentUsername[i] == usernames[userIndex]) { //only display tasks created by the same user
-            cout << "\n" << taskID[i] << ", " << taskType[i] << ", " << taskDesc[i] << ", " << taskUrgency[i] << ", " << dateCreated[i] << ", " << dateCompleted[i] << ", " << taskStatus[i] <<endl; //TODO might add/remove some elements from here
-            temp_count++;
+    int pendingCount = 0, inProgressCount = 0, completedCount = 0;
 
+    cout << "\n----------------------------------------------------------------------------------------------------------" << endl;
+    cout << left
+         << setw(6)  << "ID"
+         << setw(13) << "Type"
+         << setw(9)  << "Urgency"
+         << setw(14) << "Status"
+         << setw(14) << "Worker"
+         << setw(13) << "Created"
+         << setw(13) << "Completed"
+         << "Description" << endl;
+    cout << "----------------------------------------------------------------------------------------------------------" << endl;
+
+    for (int i = 0; i < taskCount; i++) {
+        if (studentUsername[i] == usernames[userIndex]) {
+            cout << left
+                 << setw(6)  << taskID[i]
+                 << setw(13) << taskType[i]
+                 << setw(9)  << taskUrgency[i]
+                 << setw(14) << taskStatus[i]
+                 << setw(14) << workerUsername[i]
+                 << setw(13) << dateCreated[i]
+                 << setw(13) << dateCompleted[i]
+                 << taskDesc[i] << endl;
+
+            temp_count++;
+            if (taskStatus[i] == "Pending") pendingCount++;
+            else if (taskStatus[i] == "In-Progress") inProgressCount++;
+            else if (taskStatus[i] == "Completed") completedCount++;
         }
     }
 
+    cout << "----------------------------------------------------------------------------------------------------------" << endl;
+
     if (temp_count == 0) {
-        cout << "\nYou havent created any tasks yet.";
+        cout << "You haven't created any tasks yet." << endl;
+    } else {
+        cout << "Summary -> Total: " << temp_count
+             << " | Pending: " << pendingCount
+             << " | In-Progress: " << inProgressCount
+             << " | Completed: " << completedCount << endl;
     }
-
-    cout << endl;
 }
-
 // Pointer-based word counter (also blocks commas to protect tasks.csv)
 int countWords(const char* desc){
     int words = 0;
@@ -443,7 +481,129 @@ void loadTasks(){
         f.close();
     }
 }
+string getCurrentDate() {
+    time_t now = time(0);
+    tm* ltm = localtime(&now);
+    int day = ltm->tm_mday;
+    int month = 1 + ltm->tm_mon;
+    int year = 1900 + ltm->tm_year;
 
+    string d = (day < 10 ? "0" : "") + to_string(day);
+    string m = (month < 10 ? "0" : "") + to_string(month);
+    return d + "-" + m + "-" + to_string(year);
+}
+
+void saveComplaints() {
+    ofstream f("complaints.csv");
+    if (f.is_open()) {
+        for (int i = 0; i < complaintCount; i++) {
+            f << complaintID[i] << ","
+              << complaintStudent[i] << ","
+              << complaintTaskID[i] << ","
+              << complaintText[i] << ","
+              << complaintDate[i] << ","
+              << complaintStatus[i] << "\n";
+        }
+        f.close();
+    }
+}
+
+void loadComplaints() {
+    ifstream f("complaints.csv");
+    complaintCount = 0;
+    if (f.is_open()) {
+        string line;
+        while (getline(f, line) && complaintCount < MAX_COMPLAINTS) {
+            if (line.empty()) continue;
+            stringstream ss(line);
+            getline(ss, complaintID[complaintCount], ',');
+            getline(ss, complaintStudent[complaintCount], ',');
+            getline(ss, complaintTaskID[complaintCount], ',');
+            getline(ss, complaintText[complaintCount], ',');
+            getline(ss, complaintDate[complaintCount], ',');
+            getline(ss, complaintStatus[complaintCount], ',');
+            complaintCount++;
+        }
+        f.close();
+    }
+}
+
+void submitFeedbackComplaint(int userIndex) {
+    loadTasks();
+    loadComplaints();
+
+    if (complaintCount >= MAX_COMPLAINTS) {
+        cout << "\nComplaint database is full. Contact Admin." << endl;
+        return;
+    }
+
+    bool hasTasks = false;
+    for (int i = 0; i < taskCount; i++) {
+        if (studentUsername[i] == usernames[userIndex]) {
+            hasTasks = true;
+            break;
+        }
+    }
+
+    if (!hasTasks) {
+        cout << "\nYou have no tasks to file a complaint about." << endl;
+        return;
+    }
+
+    viewStudentTasks(userIndex);
+
+    string targetTaskID;
+    bool validTask = false;
+    while (!validTask) {
+        cout << "\nEnter the Task ID to complain about (e.g. #1, or '0' to cancel): ";
+        cin >> targetTaskID;
+
+        if (targetTaskID == "0") {
+            cout << "Complaint cancelled." << endl;
+            return;
+        }
+
+        if (targetTaskID[0] != '#') {
+            targetTaskID = "#" + targetTaskID;
+        }
+
+        for (int i = 0; i < taskCount; i++) {
+            if (taskID[i] == targetTaskID && studentUsername[i] == usernames[userIndex]) {
+                validTask = true;
+                break;
+            }
+        }
+
+        if (!validTask) {
+            cout << "Invalid Task ID or task does not belong to you. Try again." << endl;
+        }
+    }
+
+    string temp_feedback;
+    cout << "Enter your feedback/complaint (1 to 30 words, no commas): ";
+    cin.ignore();
+    getline(cin, temp_feedback);
+
+    int wordCount = countWords(temp_feedback.c_str());
+    while (wordCount < 1 || wordCount > 30) {
+        cout << "Try again! Enter 1 to 30 words with no commas: ";
+        getline(cin, temp_feedback);
+        wordCount = countWords(temp_feedback.c_str());
+    }
+
+    complaintID[complaintCount] = "C#" + to_string(complaintCount + 1);
+    complaintStudent[complaintCount] = usernames[userIndex];
+    complaintTaskID[complaintCount] = targetTaskID;
+    complaintText[complaintCount] = temp_feedback;
+    complaintDate[complaintCount] = getCurrentDate();
+    complaintStatus[complaintCount] = "Open";
+
+    complaintCount++;
+    saveComplaints();
+
+    cout << "\nComplaint " << complaintID[complaintCount - 1]
+         << " submitted successfully for Admin review!" << endl;
+}
 
 void studentMenu(int userIndex) {
     cout << "\nWelcome Student: " << usernames[userIndex] << endl;
@@ -462,9 +622,9 @@ void studentMenu(int userIndex) {
         if (temp_option == "1"){
             createTask(userIndex);
         } else if (temp_option == "2") {
-            displayTasks(userIndex);
+            viewStudentTasks(userIndex);
         } else if (temp_option=="3") {
-            // ...; //complaint
+            submitFeedbackComplaint(userIndex);
         }
     } while (temp_option != "4");
 
