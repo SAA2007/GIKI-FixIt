@@ -33,7 +33,7 @@ string complaintText[MAX_COMPLAINTS], complaintDate[MAX_COMPLAINTS], complaintSt
 int complaintCount = 0;
 
 
-//prototype functions
+//prototype functions; TODO do for all
 string encryptPassword(string password, int index = 0);
 void saveAccounts();
 void loadAccounts();
@@ -49,7 +49,7 @@ void saveTasks();
 void loadTasks();
 void saveComplaints();
 void loadComplaints();
-void submitFeedbackComplaint(int userIndex);
+void submitComplaint(int userIndex);
 string getCurrentDate();
 void displayWorkerTasks(int userIndex);
 void markAsCompleted(int userIndex);
@@ -121,7 +121,7 @@ void loadAccounts() {
         string line;
 
         while (getline(f, line) && userCount < MAX_USERS) {
-            string temp_isApproved, temp_tasksDone, temp_ratingPoints, temp_payout; //use a temporary string for vars that need to be typecasted to int for int arrays
+            string temp_isApproved, temp_tasksDone, temp_ratingPoints, temp_payout; //use a temporary string for vars that need to be typeconverted to int for int arrays
             if (line.empty()) continue;
             stringstream ss(line);
             getline(ss, usernames[userCount], ',');
@@ -135,7 +135,7 @@ void loadAccounts() {
             getline(ss, temp_ratingPoints, ',');
             getline(ss, temp_payout, ',');
 
-            //type casting
+            //type converting
             isApproved[userCount] = stoi(temp_isApproved);
             tasksDone[userCount] = stoi(temp_tasksDone);
             ratingPoints[userCount] = stoi(temp_ratingPoints);
@@ -205,9 +205,9 @@ void signUp(){
     else{
 
         // role
-        cout << "Select '1' for student or '2' for worker: "; cin >> temp_role;
+        cout << "Enter '1' for student or '2' for worker: "; cin >> temp_role;
         while (temp_role != "1" && temp_role != "2"){
-            cout << "Try again!\nSelect '1' for student or '2' for worker: "; cin >> temp_role;
+            cout << "Try again!\nEnter '1' for student or '2' for worker: "; cin >> temp_role;
         }
 
         // student
@@ -246,7 +246,7 @@ void signUp(){
             string temp_skill;
             cout << "\nSelect your speciality. '1' for Plumbing, '2' for Electrical, '3' for Carpentry, '4' for Network, or '5' for HVAC expertise: "; cin >> temp_skill;
             while (temp_skill != "1" && temp_skill != "2" && temp_skill != "3" && temp_skill != "4" && temp_skill != "5"){
-                cout << "Try again!\nSelect '1' for Plumbing, '2' for Electrical, '3' for Carpentry, '4' for Network, or '5' for HVAC expertise: "; cin >> temp_skill;
+                cout << "Try again!\nEnter '1' for Plumbing, '2' for Electrical, '3' for Carpentry, '4' for Network, or '5' for HVAC expertise: "; cin >> temp_skill;
             }
 
             if (temp_skill == "1") temp_skill = "Plumbing"; else if (temp_skill == "2") temp_skill = "Electrical"; else if (temp_skill == "3") temp_skill = "Carpentry"; else if (temp_skill == "4") temp_skill = "Network"; else if (temp_skill == "5") temp_skill = "HVAC";
@@ -402,9 +402,9 @@ void createTask(int userIndex){
     int temp_taskUrgency, temp_allowedHours;
 
     //task type input, validation, and mapping onto fullform
-    cout << "\nSelect '1' for Plumbing, '2' for Electrical, '3' for Carpentry, '4' for Network, or '5' for HVAC issues: "; cin >> temp_taskType;
+    cout << "\nEnter '1' for Plumbing, '2' for Electrical, '3' for Carpentry, '4' for Network, or '5' for HVAC issues: "; cin >> temp_taskType;
     while (temp_taskType != "1" && temp_taskType != "2" && temp_taskType != "3" && temp_taskType != "4" && temp_taskType != "5"){
-        cout << "Try again!\nSelect '1' for Plumbing, '2' for Electrical, '3' for Carpentry, '4' for Network, or '5' for HVAC issues: "; cin >> temp_taskType;
+        cout << "Try again!\nEnter '1' for Plumbing, '2' for Electrical, '3' for Carpentry, '4' for Network, or '5' for HVAC issues: "; cin >> temp_taskType;
     }
 
     if (temp_taskType == "1") temp_taskType = "Plumbing"; else if (temp_taskType == "2") temp_taskType = "Electrical"; else if (temp_taskType == "3") temp_taskType = "Carpentry"; else if (temp_taskType == "4") temp_taskType = "Network"; else if (temp_taskType == "5") temp_taskType = "HVAC";
@@ -491,7 +491,8 @@ void loadTasks(){
             getline(ss, taskStatus[taskCount], ',');
             getline(ss, temp_allowedHours, ',');
             getline(ss, temp_taskRating, ',');
-            taskUrgency[taskCount] = stoi(temp_taskUrgency); //type casting from string to int
+
+            taskUrgency[taskCount] = stoi(temp_taskUrgency);
             allowedHours[taskCount] = stoi(temp_allowedHours);
             taskRating[taskCount] = stoi(temp_taskRating);
 
@@ -549,7 +550,7 @@ void loadComplaints() {
     }
 }
 
-void submitFeedbackComplaint(int userIndex) {
+void submitComplaint(int userIndex) {
     loadTasks();
     loadComplaints();
 
@@ -577,7 +578,7 @@ void submitFeedbackComplaint(int userIndex) {
     string targetTaskID;
     bool validTask = false;
     while (!validTask) {
-        cout << "\nEnter the Task ID to complain about (e.g. #1, or '0' to cancel): ";
+        cout << "\nEnter the Task ID to complain about (e.g. #1) or '0' to exit: ";
         cin >> targetTaskID;
 
         if (targetTaskID == "0") {
@@ -613,18 +614,18 @@ void submitFeedbackComplaint(int userIndex) {
         wordCount = countWords(temp_feedback.c_str());
     }
 
+    //TODO make these consistent with the rest of the program
     complaintID[complaintCount] = "C#" + to_string(complaintCount + 1);
     complaintStudent[complaintCount] = usernames[userIndex];
     complaintTaskID[complaintCount] = targetTaskID;
     complaintText[complaintCount] = temp_feedback;
     complaintDate[complaintCount] = getCurrentDate();
-    complaintStatus[complaintCount] = "Open";
+    complaintStatus[complaintCount] = "Pending";
 
     complaintCount++;
     saveComplaints();
 
-    cout << "\nComplaint " << complaintID[complaintCount - 1]
-         << " submitted successfully for Admin review!" << endl;
+    cout << "\nComplaint " << complaintID[complaintCount - 1] << " submitted successfully for admin review!" << endl;
 }
 
 void studentMenu(int userIndex) {
@@ -634,9 +635,9 @@ void studentMenu(int userIndex) {
     string temp_option;
 
     do {
-        cout << "\nSelect '1' to create a task, '2' to display created tasks, '3' to register a complaint, or '4' to return to main menu: "; cin >> temp_option;
+        cout << "\nEnter '1' to create a task, '2' to display created tasks, '3' to register a complaint, or '4' to return to main menu: "; cin >> temp_option;
         while (temp_option != "1" && temp_option != "2" && temp_option != "3"  && temp_option != "4"){
-            cout << "Try again!\nSelect '1' to create a task, '2' to load existing tasks, '3' to register a complaint, or '4' to return to main menu: "; cin >> temp_option;
+            cout << "Try again!\nEnter '1' to create a task, '2' to load existing tasks, '3' to register a complaint, or '4' to return to main menu: "; cin >> temp_option;
             cout << endl;
         }
 
@@ -645,7 +646,7 @@ void studentMenu(int userIndex) {
         } else if (temp_option == "2") {
             viewStudentTasks(userIndex);
         } else if (temp_option=="3") {
-            submitFeedbackComplaint(userIndex);
+            submitComplaint(userIndex);
         }
     } while (temp_option != "4");
 
@@ -671,7 +672,7 @@ void displayWorkerTasks(int userIndex){
     cout << endl;
 }
 
-
+//TODO use pointer for this
 void markAsCompleted(int userIndex){
     loadTasks();
 
@@ -687,15 +688,15 @@ void markAsCompleted(int userIndex){
 
     if (temp_count != 0) {
         string temp_markAsCompleted;
-        cout << "\nSelect '1' if you want to mark an aboved displayed task as completed or '2' to exit: "; cin >> temp_markAsCompleted;
+        cout << "\nEnter '1' if you want to mark an aboved displayed task as completed or '2' to exit: "; cin >> temp_markAsCompleted;
         while (temp_markAsCompleted != "1" && temp_markAsCompleted != "2"){
-            cout << "Try again!\nSelect '1' if you want to mark a pending task listed above as completed or '2' to Exit: "; cin >> temp_markAsCompleted;
+            cout << "Try again!\nEnter '1' if you want to mark a pending task listed above as completed or '2' to Exit: "; cin >> temp_markAsCompleted;
             cout << endl;
         }
 
         if (temp_markAsCompleted == "1"){
             string temp_taskID;
-            cout << "Enter the TaskID of the task you want to mark as completed: "; cin >> temp_taskID;
+            cout << "Enter the TaskID (e.g. #1) of the task you want to mark as completed: "; cin >> temp_taskID;
 
             bool taskID_found = false;
             for (int i=0; i<taskCount; i++){
@@ -723,7 +724,7 @@ void displayPendingTasks(){
 
     int temp_count = 0;
     for (int i=0; i<taskCount; i++){
-        if (taskStatus[i] == "Pending") { //only display open tasks
+        if (taskStatus[i] == "Pending") { //only display pending tasks
             cout << "\n" << taskID[i] << ", " << taskType[i] << ", " << taskDesc[i] << ", " << taskUrgency[i] << ", " << dateCreated[i] << ", " << taskStatus[i] << ", " << taskHostel[i] << ", " << taskRoom[i]; //TODO might add/remove some elements from here
             temp_count++;
 
@@ -731,7 +732,7 @@ void displayPendingTasks(){
     }
 
     if (temp_count == 0) {
-        cout << "\nNo open tasks found. You are free for now!";
+        cout << "\nNo pending tasks found. You are free for now!";
     }
 
     cout << endl;
@@ -739,7 +740,6 @@ void displayPendingTasks(){
 
 void markAsActive(int userIndex){
     loadTasks();
-
 
     int temp_count = 0;
     for (int i=0; i<taskCount; i++){
@@ -752,9 +752,9 @@ void markAsActive(int userIndex){
 
     if (temp_count != 0) {
         string temp_markAsActive;
-        cout << "\nSelect '1' if you want to mark an above displayed task as active or '2' to exit: "; cin >> temp_markAsActive;
+        cout << "\nEnter '1' if you want to mark an above displayed task as active or '2' to exit: "; cin >> temp_markAsActive;
         while (temp_markAsActive != "1" && temp_markAsActive != "2"){
-            cout << "Try again!\nSelect '1' if you want to mark a pending task listed above as completed or '2' to Exit: "; cin >> temp_markAsActive;
+            cout << "Try again!\nEnter '1' if you want to mark a pending task listed above as completed or '2' to Exit: "; cin >> temp_markAsActive;
             cout << endl;
         }
 
@@ -784,15 +784,58 @@ void markAsActive(int userIndex){
     }
 }
 
+void calculateWorkerStats(int& completedTasks, int& aggRating, int& workerPayout ){
+    loadTasks();
+
+    int temp_ratingPoints = 0, temp_totalRating = 0, temp_ratedTasks = 0, temp_lateTasks = 0;
+
+    for (int i=0; i<taskCount; i++){
+        if (taskRating[i] != 0){
+            temp_totalRating+=taskRating[i];
+            temp_ratedTasks++;
+        }
+        if (taskStatus[i] == "Completed"){
+            completedTasks++;
+        }
+        if (1 == 0){ //TODO fix this check after implementing ctime properly
+            temp_lateTasks++;
+        }
+    }
+
+    if (completedTasks != 0){
+        if (temp_ratedTasks != 0){
+            aggRating = temp_totalRating/temp_ratedTasks; //TODO fix int conversion
+        } else {
+            aggRating = 3;
+            temp_totalRating = aggRating * completedTasks; //TODO revise default task rating,
+        }
+
+        // temp_ratingPoints= (completedTasks*10)+(temp_totalRating*2)-(temp_lateTasks*5);
+        // workerPayout = (completedTasks*500)+(temp_ratingPoints*25);
+    }
+}
+
+void displayWorkerStats(int completedTasks, int aggRating, int workerPayout){
+    if (completedTasks != 0){
+        //TODO make this a table
+        cout<<"\n--- Your Worker Stats ---";
+        cout<<"\nTasks Completed: "<<completedTasks;
+        cout<<"\nAggregate Rating: "<<aggRating;
+        cout<<"\nPayout: "<<workerPayout<<endl;
+    } else {
+        cout<<"\nYou havent completed any tasks yet!"<<endl;
+    }
+}
+
 void workerMenu(int userIndex) {
     cout << "\nWelcome Worker: " << usernames[userIndex] << endl;
     // TODO (Turn 4 - Ibrahim): Add worker portal options
 
     string temp_option;
     do {
-        cout << "\nSelect '1' to display your active or completed tasks, '2' to display open tasks, or '3' to return to main menu: "; cin >> temp_option;
-        while (temp_option != "1" && temp_option != "2" && temp_option != "3"){
-            cout << "Try again!\nSelect '1' to display completed tasks, '2' to display new tasks, or '3' to return to main menu: "; cin >> temp_option;
+        cout << "\nEnter '1' to display your active or completed tasks, '2' to display pending tasks, '3' to view your rating and payout, or '4' to return to main menu: "; cin >> temp_option;
+        while (temp_option != "1" && temp_option != "2" && temp_option != "3" && temp_option != "4"){
+            cout << "Try again!\nEnter '1' to display your active or completed tasks, '2' to display pending tasks, '3' to view your stats, or '4' to return to main menu: "; cin >> temp_option;
             cout << endl;
         }
 
@@ -804,8 +847,13 @@ void workerMenu(int userIndex) {
             displayPendingTasks();
 
             markAsActive(userIndex);
+        } else if (temp_option == "3") {
+            int completedTasks = 0, aggRating = 0, workerPayout = 0;
+
+            calculateWorkerStats(completedTasks, aggRating, workerPayout);
+            displayWorkerStats(completedTasks, aggRating, workerPayout);
         }
-    } while (temp_option != "3");
+    } while (temp_option != "4");
 
 }
 
