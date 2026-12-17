@@ -61,7 +61,13 @@ void displayPendingTasks(int userIndex);
 void markAsActive(int userIndex);
 void calculateWorkerStats(int userIndex, int& completedTasks, int& aggRating, int& workerPayout);
 void displayWorkerStats(int completedTasks, int aggRating, int workerPayout);
-
+void adminApproveWorkers();
+void approveAccount(int* approvedPtr);
+void buildHostelGrid(int grid[16][5]);
+void printHostelGrid(int grid[16][5]);
+void adminManageTasks();
+void adminCreateAdmin();
+void adminViewComplaints();
 
 int main() {
 
@@ -508,8 +514,15 @@ void createTask(int userIndex){
     temp_allowedHours = (8-2*temp_taskUrgency)*24;
 
 
-    //add task to array
-    taskID[taskCount] = "#" + to_string(taskCount + 1);
+    //add task to array using max existing ID + 1 so deletions never cause duplicate IDs
+    int maxID = 0;
+    for (int i = 0; i < taskCount; i++){
+        if (taskID[i].length() > 1){
+            int num = stoi(taskID[i].substr(1));
+            if (num > maxID){ maxID = num; }
+        }
+    }
+    taskID[taskCount] = "#" + to_string(maxID + 1);
     studentUsername[taskCount] = usernames[userIndex];
     taskHostel[taskCount] = hostel[userIndex]; //this works on the assumption that a student can only create a task for their own hostel and room
     taskRoom[taskCount] = room[userIndex];
@@ -794,8 +807,8 @@ void studentMenu(int userIndex) {
         cout << "\nEnter '1' to create a task, '2' to display created tasks, '3' to register a complaint, '4' to rate a completed task, or '5' to return to main menu: "; getline(cin, temp_option);
         while (temp_option != "1" && temp_option != "2" && temp_option != "3" && temp_option != "4" && temp_option != "5"){
             cout << "Try again!\nEnter '1' to create a task, '2' to display created tasks, '3' to register a complaint, '4' to rate a completed task, or '5' to return to main menu: "; getline(cin, temp_option);
-            cout << endl;
         }
+        cout << endl;
 
         if (temp_option == "1"){
             createTask(userIndex);
@@ -830,7 +843,8 @@ void displayWorkerTasks(int userIndex){
 
     for (int i=0; i<taskCount; i++){
         if (workerUsername[i] == usernames[userIndex]) { //only display tasks assigned to the same worker
-            string location = "H" + taskHostel[i] + "-" + taskRoom[i];
+            string location = taskHostel[i] + "-" + taskRoom[i];
+            if (taskHostel[i] != "GH" && taskHostel[i] != "PL") { location = "H" + location; }
             string ratingStr = "N/A";
             if (taskRating[i] != 0) { ratingStr = to_string(taskRating[i]) + "/5"; }
 
@@ -924,7 +938,8 @@ void displayPendingTasks(int userIndex){
 
     for (int i=0; i<taskCount; i++){
         if (taskStatus[i] == "Pending" && taskType[i] == regOrSkill[userIndex]) { //only display pending tasks matching worker's specialty
-            string location = "H" + taskHostel[i] + "-" + taskRoom[i];
+            string location = taskHostel[i] + "-" + taskRoom[i];
+            if (taskHostel[i] != "GH" && taskHostel[i] != "PL") { location = "H" + location; }
             cout << left
                  << setw(6)  << taskID[i]
                  << setw(13) << taskType[i]
@@ -1060,8 +1075,8 @@ void workerMenu(int userIndex) {
         cout << "\nEnter '1' to display your active or completed tasks, '2' to display pending tasks, '3' to view your rating and payout, or '4' to return to main menu: "; getline(cin, temp_option);
         while (temp_option != "1" && temp_option != "2" && temp_option != "3" && temp_option != "4"){
             cout << "Try again!\nEnter '1' to display your active or completed tasks, '2' to display pending tasks, '3' to view your stats, or '4' to return to main menu: "; getline(cin, temp_option);
-            cout << endl;
         }
+        cout << endl;
 
         if (temp_option == "1"){
             displayWorkerTasks(userIndex);
@@ -1081,10 +1096,434 @@ void workerMenu(int userIndex) {
 
 }
 
+// Approves a worker account in place using a pointer
+void approveAccount(int* approvedPtr){
+    *approvedPtr = 1;
+}
+
+void adminApproveWorkers(){
+    loadAccounts();
+
+    int pendingCount = 0;
+    cout << "\n------------------------------------------------------------" << endl;
+    cout << left
+         << setw(18) << "Username"
+         << setw(18) << "Specialty"
+         << setw(14) << "Status" << endl;
+    cout << "------------------------------------------------------------" << endl;
+
+    for (int i = 0; i < userCount; i++){
+        if (roles[i] == "Worker" && isApproved[i] == 0){
+            cout << left
+                 << setw(18) << usernames[i]
+                 << setw(18) << regOrSkill[i]
+                 << setw(14) << "Pending" << endl;
+            pendingCount++;
+        }
+    }
+    cout << "------------------------------------------------------------" << endl;
+
+    if (pendingCount == 0){
+        cout << "No pending workers to approve." << endl;
+        return;
+    }
+
+    string temp_username;
+    int matchedIndex = -1;
+    while (matchedIndex == -1){
+        cout << "Enter Worker username to approve (or '0' to cancel): "; getline(cin, temp_username);
+        if (temp_username == "0"){ return; }
+
+        for (int i = 0; i < userCount; i++){
+            if (usernames[i] == temp_username && roles[i] == "Worker" && isApproved[i] == 0){
+                matchedIndex = i;
+                break;
+            }
+        }
+        if (matchedIndex == -1){
+            cout << "Pending worker not found. Try again!" << endl;
+        }
+    }
+
+    approveAccount(&isApproved[matchedIndex]); // pass address to approve via pointer
+    saveAccounts();
+    cout << "\nWorker '" << usernames[matchedIndex] << "' approved!" << endl;
+}
+
+// Fills 2D array [16 hostels][5 task types] from tasks.csv
+void buildHostelGrid(int grid[16][5]){
+    for (int r = 0; r < 16; r++){
+        for (int c = 0; c < 5; c++){
+            grid[r][c] = 0;
+        }
+    }
+
+    loadTasks();
+    for (int i = 0; i < taskCount; i++){
+        int row = -1;
+        if (taskHostel[i] == "GH"){ row = 14; }
+        else if (taskHostel[i] == "PL"){ row = 15; }
+        else if (taskHostel[i].empty() == false && taskHostel[i][0] >= '0' && taskHostel[i][0] <= '9'){
+            int hNum = stoi(taskHostel[i]);
+            if (hNum >= 1 && hNum <= 14){ row = hNum - 1; }
+        }
+
+        int col = -1;
+        if (taskType[i] == "Plumbing") col = 0;
+        else if (taskType[i] == "Electrical") col = 1;
+        else if (taskType[i] == "Carpentry") col = 2;
+        else if (taskType[i] == "Network") col = 3;
+        else if (taskType[i] == "HVAC") col = 4;
+
+        if (row != -1 && col != -1){
+            grid[row][col]++;
+        }
+    }
+}
+
+// Prints hostel vs task type summary table
+void printHostelGrid(int grid[16][5]){
+    string hostelNames[16] = {"H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8", "H9", "H10", "H11", "H12", "H13", "H14", "GH", "PL"};
+    int colTotals[5] = {0, 0, 0, 0, 0};
+    int grandTotal = 0;
+
+    cout << "\n--- Hostel Task Summary (2D Matrix) ---" << endl;
+    cout << "--------------------------------------------------------------------------" << endl;
+    cout << left
+         << setw(10) << "Hostel"
+         << setw(11) << "Plumbing"
+         << setw(13) << "Electrical"
+         << setw(12) << "Carpentry"
+         << setw(10) << "Network"
+         << setw(8)  << "HVAC"
+         << "Total" << endl;
+    cout << "--------------------------------------------------------------------------" << endl;
+
+    for (int r = 0; r < 16; r++){
+        int rowTotal = grid[r][0] + grid[r][1] + grid[r][2] + grid[r][3] + grid[r][4];
+        if (rowTotal > 0){
+            cout << left
+                 << setw(10) << hostelNames[r]
+                 << setw(11) << grid[r][0]
+                 << setw(13) << grid[r][1]
+                 << setw(12) << grid[r][2]
+                 << setw(10) << grid[r][3]
+                 << setw(8)  << grid[r][4]
+                 << rowTotal << endl;
+            for (int c = 0; c < 5; c++){ colTotals[c] += grid[r][c]; }
+            grandTotal += rowTotal;
+        }
+    }
+    cout << "--------------------------------------------------------------------------" << endl;
+    cout << left
+         << setw(10) << "Total"
+         << setw(11) << colTotals[0]
+         << setw(13) << colTotals[1]
+         << setw(12) << colTotals[2]
+         << setw(10) << colTotals[3]
+         << setw(8)  << colTotals[4]
+         << grandTotal << endl;
+    cout << "--------------------------------------------------------------------------" << endl;
+}
+
+void adminManageTasks(){
+    int hostelGrid[16][5];
+    buildHostelGrid(hostelGrid);
+    printHostelGrid(hostelGrid);
+
+    if (taskCount == 0){
+        cout << "\nNo tasks in database." << endl;
+        return;
+    }
+
+    cout << "\n----------------------------------------------------------------------------------------------------------------" << endl;
+    cout << left
+         << setw(6)  << "ID"
+         << setw(13) << "Student"
+         << setw(11) << "Location"
+         << setw(13) << "Type"
+         << setw(9)  << "Urgency"
+         << setw(12) << "Status"
+         << setw(13) << "Worker"
+         << "Description" << endl;
+    cout << "----------------------------------------------------------------------------------------------------------------" << endl;
+
+    for (int i = 0; i < taskCount; i++){
+        string location = taskHostel[i] + "-" + taskRoom[i];
+        if (taskHostel[i] != "GH" && taskHostel[i] != "PL") { location = "H" + location; }
+        cout << left
+             << setw(6)  << taskID[i]
+             << setw(13) << studentUsername[i]
+             << setw(11) << location
+             << setw(13) << taskType[i]
+             << setw(9)  << taskUrgency[i]
+             << setw(12) << taskStatus[i]
+             << setw(13) << workerUsername[i]
+             << taskDesc[i] << endl;
+    }
+    cout << "----------------------------------------------------------------------------------------------------------------" << endl;
+
+    string temp_action;
+    cout << "\nEnter '1' to Modify a task, '2' to Delete a task, or '0' to go back: "; getline(cin, temp_action);
+    while (temp_action != "1" && temp_action != "2" && temp_action != "0"){
+        cout << "Try again! Enter '1' to Modify, '2' to Delete, or '0' to go back: "; getline(cin, temp_action);
+    }
+    if (temp_action == "0"){ return; }
+
+    string temp_taskID;
+    int idx = -1;
+    while (idx == -1){
+        cout << "Enter Task ID (e.g. #1) or '0' to cancel: "; getline(cin, temp_taskID);
+        if (temp_taskID == "0"){ return; }
+        if (temp_taskID.empty() == false && temp_taskID[0] != '#'){ temp_taskID = "#" + temp_taskID; }
+
+        for (int i = 0; i < taskCount; i++){
+            if (taskID[i] == temp_taskID){
+                idx = i;
+                break;
+            }
+        }
+        if (idx == -1){ cout << "Task ID not found. Try again!" << endl; }
+    }
+
+    string oldWorker = workerUsername[idx];
+
+    if (temp_action == "1"){
+        string editChoice;
+        cout << "Enter '1' to change Urgency or '2' to change Status: "; getline(cin, editChoice);
+        while (editChoice != "1" && editChoice != "2"){
+            cout << "Try again! Enter '1' or '2': "; getline(cin, editChoice);
+        }
+
+        if (editChoice == "1"){
+            string newUrgencyStr;
+            cout << "Enter new urgency (1-3): "; getline(cin, newUrgencyStr);
+            while (newUrgencyStr != "1" && newUrgencyStr != "2" && newUrgencyStr != "3"){
+                cout << "Try again! Enter 1, 2, or 3: "; getline(cin, newUrgencyStr);
+            }
+            taskUrgency[idx] = stoi(newUrgencyStr);
+            allowedHours[idx] = (8 - 2 * taskUrgency[idx]) * 24;
+            cout << "\nTask urgency updated!" << endl;
+        } else {
+            string statusChoice;
+            cout << "Enter new status ('1' = Pending, '2' = Active, '3' = Completed): "; getline(cin, statusChoice);
+            while (statusChoice != "1" && statusChoice != "2" && statusChoice != "3"){
+                cout << "Try again! Enter 1, 2, or 3: "; getline(cin, statusChoice);
+            }
+            if (statusChoice == "1"){
+                updateTaskStatus(&taskStatus[idx], "Pending");
+                workerUsername[idx] = "N/A";
+                dateCompleted[idx] = "N/A";
+                taskRating[idx] = 0;
+            } else if (statusChoice == "2"){
+                if (workerUsername[idx] == "N/A"){
+                    loadAccounts();
+                    int availCount = 0;
+                    cout << "\nApproved " << taskType[idx] << " Workers:" << endl;
+                    for (int i = 0; i < userCount; i++){
+                        if (roles[i] == "Worker" && isApproved[i] == 1 && regOrSkill[i] == taskType[idx]){
+                            cout << "- " << usernames[i] << endl;
+                            availCount++;
+                        }
+                    }
+                    if (availCount == 0){
+                        cout << "\nNo approved " << taskType[idx] << " worker available to assign!" << endl;
+                        return;
+                    }
+
+                    string temp_worker;
+                    bool workerValid = false;
+                    while (workerValid == false){
+                        cout << "Enter approved " << taskType[idx] << " worker username to assign (or '0' to cancel): "; getline(cin, temp_worker);
+                        if (temp_worker == "0"){ return; }
+                        for (int i = 0; i < userCount; i++){
+                            if (usernames[i] == temp_worker && roles[i] == "Worker" && isApproved[i] == 1 && regOrSkill[i] == taskType[idx]){
+                                workerValid = true;
+                                break;
+                            }
+                        }
+                        if (workerValid == false){
+                            cout << "Invalid or non-" << taskType[idx] << " approved worker. Try again!" << endl;
+                        }
+                    }
+                    workerUsername[idx] = temp_worker;
+                }
+                updateTaskStatus(&taskStatus[idx], "Active");
+                dateCompleted[idx] = "N/A";
+                taskRating[idx] = 0;
+            } else {
+                updateTaskStatus(&taskStatus[idx], "Completed");
+                if (dateCompleted[idx] == "N/A"){ dateCompleted[idx] = getCurrentDate(); }
+            }
+            cout << "\nTask status updated!" << endl;
+        }
+        saveTasks();
+
+        if (oldWorker != "N/A"){
+            loadAccounts();
+            int dummyDone = 0, dummyAgg = 0, dummyPay = 0;
+            for (int wIdx = 0; wIdx < userCount; wIdx++){
+                if (usernames[wIdx] == oldWorker && roles[wIdx] == "Worker"){
+                    calculateWorkerStats(wIdx, dummyDone, dummyAgg, dummyPay);
+                    break;
+                }
+            }
+        }
+        if (workerUsername[idx] != "N/A" && workerUsername[idx] != oldWorker){
+            loadAccounts();
+            int dummyDone = 0, dummyAgg = 0, dummyPay = 0;
+            for (int wIdx = 0; wIdx < userCount; wIdx++){
+                if (usernames[wIdx] == workerUsername[idx] && roles[wIdx] == "Worker"){
+                    calculateWorkerStats(wIdx, dummyDone, dummyAgg, dummyPay);
+                    break;
+                }
+            }
+        }
+    } else {
+        // shift all 13 parallel task arrays left to delete the entry
+        for (int j = idx; j < taskCount - 1; j++){
+            taskID[j] = taskID[j + 1];
+            studentUsername[j] = studentUsername[j + 1];
+            taskHostel[j] = taskHostel[j + 1];
+            taskRoom[j] = taskRoom[j + 1];
+            taskDesc[j] = taskDesc[j + 1];
+            workerUsername[j] = workerUsername[j + 1];
+            dateCreated[j] = dateCreated[j + 1];
+            dateCompleted[j] = dateCompleted[j + 1];
+            taskType[j] = taskType[j + 1];
+            taskStatus[j] = taskStatus[j + 1];
+            taskUrgency[j] = taskUrgency[j + 1];
+            allowedHours[j] = allowedHours[j + 1];
+            taskRating[j] = taskRating[j + 1];
+        }
+        taskCount--;
+        saveTasks();
+
+        if (oldWorker != "N/A"){
+            loadAccounts();
+            int dummyDone = 0, dummyAgg = 0, dummyPay = 0;
+            for (int wIdx = 0; wIdx < userCount; wIdx++){
+                if (usernames[wIdx] == oldWorker && roles[wIdx] == "Worker"){
+                    calculateWorkerStats(wIdx, dummyDone, dummyAgg, dummyPay);
+                    break;
+                }
+            }
+        }
+        cout << "\nTask deleted successfully!" << endl;
+    }
+}
+
+void adminCreateAdmin(){
+    loadAccounts();
+    if (userCount >= MAX_USERS){
+        cout << "\nUser database is full!" << endl;
+        return;
+    }
+
+    string temp_username, temp_password;
+    bool unique = false;
+    while (unique == false){
+        cout << "Enter new Admin username (or '0' to cancel): "; getline(cin, temp_username);
+        if (temp_username == "0"){ return; }
+        if (temp_username.empty() || hasSpaceOrComma(temp_username)){
+            cout << "Username cannot be empty or contain spaces/commas! Try again." << endl;
+        } else {
+            bool found = false;
+            for (int i = 0; i < userCount; i++){
+                if (temp_username == usernames[i]){ found = true; break; }
+            }
+            if (found == true){ cout << "Username already taken! Try again." << endl; }
+            else { unique = true; }
+        }
+    }
+
+    cout << "Enter secure password (min 8 chars, no spaces/commas, or '0' to cancel): "; getline(cin, temp_password);
+    while (temp_password.length() < 8 || hasSpaceOrComma(temp_password)){
+        if (temp_password == "0"){ return; }
+        cout << "Password must be at least 8 chars with no spaces/commas! Try again (or '0' to cancel): "; getline(cin, temp_password);
+    }
+
+    usernames[userCount] = temp_username;
+    passwords[userCount] = encryptPassword(temp_password);
+    roles[userCount] = "Admin";
+    regOrSkill[userCount] = "N/A";
+    hostel[userCount] = "N/A";
+    room[userCount] = "N/A";
+    isApproved[userCount] = 1;
+    tasksDone[userCount] = 0;
+    ratingPoints[userCount] = 0;
+    payout[userCount] = 0;
+
+    userCount++;
+    saveAccounts();
+    cout << "\nNew Admin '" << temp_username << "' created successfully!" << endl;
+}
+
+void adminViewComplaints(){
+    loadComplaints();
+
+    cout << "\n------------------------------------------------------------------------------------------------" << endl;
+    cout << left
+         << setw(7)  << "ID"
+         << setw(14) << "Student"
+         << setw(8)  << "Task"
+         << setw(13) << "Date"
+         << setw(11) << "Status"
+         << "Complaint" << endl;
+    cout << "------------------------------------------------------------------------------------------------" << endl;
+
+    for (int i = 0; i < complaintCount; i++){
+        cout << left
+             << setw(7)  << complaintID[i]
+             << setw(14) << complaintStudent[i]
+             << setw(8)  << complaintTaskID[i]
+             << setw(13) << complaintDate[i]
+             << setw(11) << complaintStatus[i]
+             << complaintText[i] << endl;
+    }
+    cout << "------------------------------------------------------------------------------------------------" << endl;
+
+    if (complaintCount == 0){ cout << "No complaints in database." << endl; }
+    // TODO (Turn 6 - Momin): add option to mark complaint Resolved
+}
+
 void adminMenu(int userIndex) {
     cout << "\nWelcome Admin: " << usernames[userIndex] << endl;
-    // TODO (Turn 5 - Abdullah): Add admin oversight options
 
-    cout << "\nThis is the admin menu! Stay tuned for further updates." <<endl;
+    string temp_option;
+    int optionNum = 0;
+    do{
+        cout << "\nEnter '1' to Approve Pending Workers"
+             << "\nEnter '2' to View 2D Hostel Summary & Manage Tasks"
+             << "\nEnter '3' to Create New Admin Account"
+             << "\nEnter '4' to View Student Complaints"
+             << "\nEnter '5' to Adjust Worker Stats / Payout"
+             << "\nEnter '6' to Logout: "; getline(cin, temp_option);
+        while (temp_option != "1" && temp_option != "2" && temp_option != "3" && temp_option != "4" && temp_option != "5" && temp_option != "6"){
+            cout << "Try again! Enter '1' to '6': "; getline(cin, temp_option);
+        }
 
+        optionNum = stoi(temp_option);
+        switch (optionNum){
+            case 1:
+                adminApproveWorkers();
+                break;
+            case 2:
+                adminManageTasks();
+                break;
+            case 3:
+                adminCreateAdmin();
+                break;
+            case 4:
+                adminViewComplaints();
+                break;
+            case 5:
+                // TODO (Turn 6 - Momin): Adjust worker rating points / payout
+                cout << "\nWorker stats adjustment coming soon (Turn 6)!" << endl;
+                break;
+            case 6:
+                cout << "\nLogging out of Admin panel..." << endl;
+                break;
+        }
+    } while (optionNum != 6);
 }
