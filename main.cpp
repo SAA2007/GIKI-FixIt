@@ -1,7 +1,7 @@
 // Name : Reg : Quote
 // Syed Abdullah Ahmed : 2026718 : "Why did i think working in a team would be easy."
 // Syed Ibrahim Kashif : 2026727 : "Why did i think working in a team would be easy. (2)"
-// Momin Islam : 2026374 : "This was not the plan."
+// Momin Isam : 2026374 : "This was not the plan."
 
 #include <iostream>
 #include <string>
@@ -68,6 +68,8 @@ void printHostelGrid(int grid[16][5]);
 void adminManageTasks();
 void adminCreateAdmin();
 void adminViewComplaints();
+bool isValidInt(string str);
+void adjustWorkerAccountStats(int& pointsRef, int& payoutRef, int newPoints, int newPayout);
 void adminModifyWorkerStats();
 
 
@@ -1051,7 +1053,10 @@ void calculateWorkerStats(int userIndex, int& completedTasks, int& aggRating, in
 }
 
 void displayWorkerStats(int completedTasks, int aggRating, int workerPayout){
-    if (completedTasks != 0){
+    if (completedTasks != 0 || workerPayout != 0){
+        string ratingText = "N/A";
+        if (aggRating != 0){ ratingText = to_string(aggRating) + "/5"; }
+
         cout << "\n--- Your Worker Stats ---" << endl;
         cout << "------------------------------------------------------" << endl;
         cout << left
@@ -1061,7 +1066,7 @@ void displayWorkerStats(int completedTasks, int aggRating, int workerPayout){
         cout << "------------------------------------------------------" << endl;
         cout << left
              << setw(20) << completedTasks
-             << setw(20) << (to_string(aggRating) + "/5")
+             << setw(20) << ratingText
              << setw(14) << workerPayout << endl;
         cout << "------------------------------------------------------" << endl;
     } else {
@@ -1089,9 +1094,31 @@ void workerMenu(int userIndex) {
 
             markAsActive(userIndex);
         } else if (temp_option == "3") {
-            int completedTasks = 0, aggRating = 0, workerPayout = 0;
+            loadAccounts();
+            loadTasks();
 
-            calculateWorkerStats(userIndex, completedTasks, aggRating, workerPayout);
+            // count completed tasks and average star rating from tasks.csv
+            int completedTasks = 0, totalRating = 0, ratedTasks = 0, aggRating = 0;
+            for (int i = 0; i < taskCount; i++){
+                if (workerUsername[i] == usernames[userIndex] && taskStatus[i] == "Completed"){
+                    completedTasks++;
+                    if (taskRating[i] != 0){
+                        totalRating += taskRating[i];
+                        ratedTasks++;
+                    }
+                }
+            }
+            if (completedTasks != 0){
+                if (ratedTasks != 0){ aggRating = totalRating / ratedTasks; }
+                else { aggRating = 3; } // default rating until rated by student
+            }
+
+            // keep saved payout from accounts.csv so admin bonuses/penalties stay intact;
+            // only recalculate if completed task count is out of sync
+            int workerPayout = payout[userIndex];
+            if (tasksDone[userIndex] != completedTasks){
+                calculateWorkerStats(userIndex, completedTasks, aggRating, workerPayout);
+            }
             displayWorkerStats(completedTasks, aggRating, workerPayout);
         }
     } while (temp_option != "4");
@@ -1485,58 +1512,79 @@ void adminViewComplaints(){
     }
     cout << "------------------------------------------------------------------------------------------------" << endl;
 
-        if (complaintCount == 0){
+    if (complaintCount == 0){
         cout << "No complaints in database." << endl;
         return;
     }
 
-    string action;
-    cout << "\nEnter '1' to update a complaint's status, or '0' to go back: ";
-    getline(cin, action);
-    while (action != "1" && action != "0"){
-        cout << "Try again! Enter '1' to update status or '0' to go back: ";
-        getline(cin, action);
+    // ask admin if they want to change a complaint status
+    string temp_action;
+    cout << "\nEnter '1' to update a complaint's status, or '0' to go back: "; getline(cin, temp_action);
+    while (temp_action != "1" && temp_action != "0"){
+        cout << "Try again! Enter '1' to update status or '0' to go back: "; getline(cin, temp_action);
     }
-    if (action == "0"){ return; }
+    if (temp_action == "0"){ return; }
 
-    string targetID;
-    int idx = -1;
-    while (idx == -1){
-        cout << "Enter Complaint ID (e.g. C#1 or 1) or '0' to cancel: ";
-        getline(cin, targetID);
-        if (targetID == "0"){ return; }
+    string temp_compID;
+    int matchedIndex = -1;
+    while (matchedIndex == -1){
+        cout << "Enter Complaint ID (e.g. C#1 or 1) or '0' to cancel: "; getline(cin, temp_compID);
+        if (temp_compID == "0"){ return; }
 
-        if (!targetID.empty() && targetID.rfind("C#", 0) != 0 && targetID.rfind("c#", 0) != 0){
-            if (targetID[0] == '#'){ targetID = "C" + targetID; }
-            else { targetID = "C#" + targetID; }
+        // normalize input so "1", "#1", "c#1", and "C#1" all match "C#1"
+        if (temp_compID.length() >= 2 && (temp_compID[0] == 'C' || temp_compID[0] == 'c') && temp_compID[1] == '#'){
+            temp_compID[0] = 'C';
+        } else if (temp_compID.empty() == false && temp_compID[0] == '#'){
+            temp_compID = "C" + temp_compID;
+        } else if (temp_compID.empty() == false){
+            temp_compID = "C#" + temp_compID;
         }
-        if (targetID.size() >= 2 && targetID[0] == 'c'){ targetID[0] = 'C'; }
 
         for (int i = 0; i < complaintCount; i++){
-            if (complaintID[i] == targetID){
-                idx = i;
+            if (complaintID[i] == temp_compID){
+                matchedIndex = i;
                 break;
             }
         }
-        if (idx == -1){
+        if (matchedIndex == -1){
             cout << "Complaint ID not found. Try again!" << endl;
         }
     }
 
-    string statusChoice;
-    cout << "Enter '1' to mark Resolved or '2' to mark Pending: ";
-    getline(cin, statusChoice);
-    while (statusChoice != "1" && statusChoice != "2"){
-        cout << "Try again! Enter '1' for Resolved or '2' for Pending: ";
-        getline(cin, statusChoice);
+    string temp_statusChoice;
+    cout << "Enter '1' to mark Resolved or '2' to mark Pending: "; getline(cin, temp_statusChoice);
+    while (temp_statusChoice != "1" && temp_statusChoice != "2"){
+        cout << "Try again! Enter '1' for Resolved or '2' for Pending: "; getline(cin, temp_statusChoice);
     }
 
-    updateTaskStatus(&complaintStatus[idx], (statusChoice == "1") ? "Resolved" : "Pending");
+    if (temp_statusChoice == "1"){
+        updateTaskStatus(&complaintStatus[matchedIndex], "Resolved");
+    } else {
+        updateTaskStatus(&complaintStatus[matchedIndex], "Pending");
+    }
     saveComplaints();
-    cout << "\nComplaint " << complaintID[idx] << " marked as " << complaintStatus[idx] << "!" << endl;
-
+    cout << "\nComplaint " << complaintID[matchedIndex] << " marked as " << complaintStatus[matchedIndex] << "!" << endl;
 }
-// Updates a worker's rating points and payout in place using references
+
+// Checks that a string is a valid integer (allows optional '-' sign, max 9 digits)
+bool isValidInt(string str){
+    if (str.empty() == true){ return false; }
+
+    int start = 0;
+    if (str[0] == '-'){
+        if (str.length() == 1){ return false; }
+        start = 1;
+    }
+
+    if (str.length() - start > 9){ return false; }
+
+    for (int i = start; i < (int)str.length(); i++){
+        if (str[i] < '0' || str[i] > '9'){ return false; }
+    }
+    return true;
+}
+
+// Updates worker rating points and payout using pass-by-reference
 void adjustWorkerAccountStats(int& pointsRef, int& payoutRef, int newPoints, int newPayout){
     pointsRef = newPoints;
     payoutRef = newPayout;
@@ -1545,97 +1593,104 @@ void adjustWorkerAccountStats(int& pointsRef, int& payoutRef, int newPoints, int
 void adminModifyWorkerStats(){
     loadAccounts();
 
+    // show table of approved workers only
     int workerCount = 0;
-    cout << "\n--------------------------------------------------------------------------------" << endl;
+    cout << "\n----------------------------------------------------------------------" << endl;
     cout << left
          << setw(18) << "Username"
          << setw(14) << "Specialty"
-         << setw(10) << "Approved"
-         << setw(10) << "Tasks"
-         << setw(14) << "RatingPts"
+         << setw(11) << "TasksDone"
+         << setw(13) << "RatingPts"
          << setw(14) << "Payout(PKR)" << endl;
-    cout << "--------------------------------------------------------------------------------" << endl;
+    cout << "----------------------------------------------------------------------" << endl;
 
     for (int i = 0; i < userCount; i++){
-        if (roles[i] == "Worker"){
+        if (roles[i] == "Worker" && isApproved[i] == 1){
             cout << left
                  << setw(18) << usernames[i]
                  << setw(14) << regOrSkill[i]
-                 << setw(10) << (isApproved[i] == 1 ? "Yes" : "No")
-                 << setw(10) << tasksDone[i]
-                 << setw(14) << ratingPoints[i]
+                 << setw(11) << tasksDone[i]
+                 << setw(13) << ratingPoints[i]
                  << setw(14) << payout[i] << endl;
             workerCount++;
         }
     }
-    cout << "--------------------------------------------------------------------------------" << endl;
+    cout << "----------------------------------------------------------------------" << endl;
 
     if (workerCount == 0){
-        cout << "No worker accounts found." << endl;
+        cout << "No approved workers found." << endl;
         return;
     }
 
-    string targetUser;
-    int idx = -1;
-    while (idx == -1){
-        cout << "\nEnter Worker username to adjust (or '0' to cancel): ";
-        getline(cin, targetUser);
-        if (targetUser == "0"){ return; }
+    string temp_username;
+    int matchedIndex = -1;
+    while (matchedIndex == -1){
+        cout << "\nEnter Worker username to adjust (or '0' to cancel): "; getline(cin, temp_username);
+        if (temp_username == "0"){ return; }
 
         for (int i = 0; i < userCount; i++){
-            if (usernames[i] == targetUser && roles[i] == "Worker"){
-                idx = i;
+            if (usernames[i] == temp_username && roles[i] == "Worker" && isApproved[i] == 1){
+                matchedIndex = i;
                 break;
             }
         }
-        if (idx == -1){
-            cout << "Worker not found. Try again!" << endl;
+        if (matchedIndex == -1){
+            cout << "Approved worker not found. Try again!" << endl;
         }
     }
 
-    string mode;
-    cout << "Enter '1' to set exact values, '2' to add/subtract deltas, or '0' to cancel: ";
-    getline(cin, mode);
-    while (mode != "1" && mode != "2" && mode != "0"){
-        cout << "Try again! Enter '1' (set), '2' (delta), or '0' (cancel): ";
-        getline(cin, mode);
+    string temp_mode;
+    cout << "Enter '1' to set exact values, '2' to add/subtract bonus or penalty, or '0' to cancel: "; getline(cin, temp_mode);
+    while (temp_mode != "1" && temp_mode != "2" && temp_mode != "0"){
+        cout << "Try again! Enter '1', '2', or '0' to cancel: "; getline(cin, temp_mode);
     }
-    if (mode == "0"){ return; }
+    if (temp_mode == "0"){ return; }
 
-    string ptsInput, payInput;
-    int ptsVal = 0, payVal = 0;
+    // read and validate new rating points
+    string temp_pts;
+    if (temp_mode == "1"){
+        cout << "Enter new Rating Points: ";
+    } else {
+        cout << "Enter Rating Points to add/subtract (e.g. 5 or -5): ";
+    }
+    getline(cin, temp_pts);
+    while (isValidInt(temp_pts) == false){
+        cout << "Invalid integer! Try again: "; getline(cin, temp_pts);
+    }
+    int ptsVal = stoi(temp_pts);
 
-    while (true){
-        cout << (mode == "1" ? "Enter new Rating Points: " : "Enter Rating Points adjustment (e.g. 5 or -5): ");
-        getline(cin, ptsInput);
-        try {
-            ptsVal = stoi(ptsInput);
-            break;
-        } catch (...) {
-            cout << "Invalid integer. Try again!" << endl;
-        }
+    // read and validate new payout amount
+    string temp_pay;
+    if (temp_mode == "1"){
+        cout << "Enter new Payout (PKR): ";
+    } else {
+        cout << "Enter Payout to add/subtract (e.g. 500 or -250): ";
+    }
+    getline(cin, temp_pay);
+    while (isValidInt(temp_pay) == false){
+        cout << "Invalid integer! Try again: "; getline(cin, temp_pay);
+    }
+    int payVal = stoi(temp_pay);
+
+    int newPoints = 0;
+    int newPayout = 0;
+    if (temp_mode == "1"){
+        newPoints = ptsVal;
+        newPayout = payVal;
+    } else {
+        newPoints = ratingPoints[matchedIndex] + ptsVal;
+        newPayout = payout[matchedIndex] + payVal;
     }
 
-    while (true){
-        cout << (mode == "1" ? "Enter new Payout (PKR): " : "Enter Payout adjustment (e.g. 500 or -250): ");
-        getline(cin, payInput);
-        try {
-            payVal = stoi(payInput);
-            break;
-        } catch (...) {
-            cout << "Invalid integer. Try again!" << endl;
-        }
-    }
-
-    int newPoints = (mode == "1") ? ptsVal : ratingPoints[idx] + ptsVal;
-    int newPayout = (mode == "1") ? payVal : payout[idx] + payVal;
+    // prevent negative rating points or payout
+    if (newPoints < 0){ newPoints = 0; }
     if (newPayout < 0){ newPayout = 0; }
 
-    adjustWorkerAccountStats(ratingPoints[idx], payout[idx], newPoints, newPayout);
+    adjustWorkerAccountStats(ratingPoints[matchedIndex], payout[matchedIndex], newPoints, newPayout);
     saveAccounts();
 
-    cout << "\nUpdated '" << usernames[idx] << "' -> Rating Points: "
-         << ratingPoints[idx] << ", Payout: " << payout[idx] << " PKR" << endl;
+    cout << "\nUpdated '" << usernames[matchedIndex] << "' -> Rating Points: "
+         << ratingPoints[matchedIndex] << ", Payout: " << payout[matchedIndex] << " PKR" << endl;
 }
 
 void adminMenu(int userIndex) {
