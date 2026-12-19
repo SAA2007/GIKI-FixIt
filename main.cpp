@@ -68,6 +68,8 @@ void printHostelGrid(int grid[16][5]);
 void adminManageTasks();
 void adminCreateAdmin();
 void adminViewComplaints();
+void adminModifyWorkerStats();
+
 
 int main() {
 
@@ -1483,8 +1485,157 @@ void adminViewComplaints(){
     }
     cout << "------------------------------------------------------------------------------------------------" << endl;
 
-    if (complaintCount == 0){ cout << "No complaints in database." << endl; }
-    // TODO (Turn 6 - Momin): add option to mark complaint Resolved
+        if (complaintCount == 0){
+        cout << "No complaints in database." << endl;
+        return;
+    }
+
+    string action;
+    cout << "\nEnter '1' to update a complaint's status, or '0' to go back: ";
+    getline(cin, action);
+    while (action != "1" && action != "0"){
+        cout << "Try again! Enter '1' to update status or '0' to go back: ";
+        getline(cin, action);
+    }
+    if (action == "0"){ return; }
+
+    string targetID;
+    int idx = -1;
+    while (idx == -1){
+        cout << "Enter Complaint ID (e.g. C#1 or 1) or '0' to cancel: ";
+        getline(cin, targetID);
+        if (targetID == "0"){ return; }
+
+        if (!targetID.empty() && targetID.rfind("C#", 0) != 0 && targetID.rfind("c#", 0) != 0){
+            if (targetID[0] == '#'){ targetID = "C" + targetID; }
+            else { targetID = "C#" + targetID; }
+        }
+        if (targetID.size() >= 2 && targetID[0] == 'c'){ targetID[0] = 'C'; }
+
+        for (int i = 0; i < complaintCount; i++){
+            if (complaintID[i] == targetID){
+                idx = i;
+                break;
+            }
+        }
+        if (idx == -1){
+            cout << "Complaint ID not found. Try again!" << endl;
+        }
+    }
+
+    string statusChoice;
+    cout << "Enter '1' to mark Resolved or '2' to mark Pending: ";
+    getline(cin, statusChoice);
+    while (statusChoice != "1" && statusChoice != "2"){
+        cout << "Try again! Enter '1' for Resolved or '2' for Pending: ";
+        getline(cin, statusChoice);
+    }
+
+    updateTaskStatus(&complaintStatus[idx], (statusChoice == "1") ? "Resolved" : "Pending");
+    saveComplaints();
+    cout << "\nComplaint " << complaintID[idx] << " marked as " << complaintStatus[idx] << "!" << endl;
+
+}
+// Updates a worker's rating points and payout in place using references
+void adjustWorkerAccountStats(int& pointsRef, int& payoutRef, int newPoints, int newPayout){
+    pointsRef = newPoints;
+    payoutRef = newPayout;
+}
+
+void adminModifyWorkerStats(){
+    loadAccounts();
+
+    int workerCount = 0;
+    cout << "\n--------------------------------------------------------------------------------" << endl;
+    cout << left
+         << setw(18) << "Username"
+         << setw(14) << "Specialty"
+         << setw(10) << "Approved"
+         << setw(10) << "Tasks"
+         << setw(14) << "RatingPts"
+         << setw(14) << "Payout(PKR)" << endl;
+    cout << "--------------------------------------------------------------------------------" << endl;
+
+    for (int i = 0; i < userCount; i++){
+        if (roles[i] == "Worker"){
+            cout << left
+                 << setw(18) << usernames[i]
+                 << setw(14) << regOrSkill[i]
+                 << setw(10) << (isApproved[i] == 1 ? "Yes" : "No")
+                 << setw(10) << tasksDone[i]
+                 << setw(14) << ratingPoints[i]
+                 << setw(14) << payout[i] << endl;
+            workerCount++;
+        }
+    }
+    cout << "--------------------------------------------------------------------------------" << endl;
+
+    if (workerCount == 0){
+        cout << "No worker accounts found." << endl;
+        return;
+    }
+
+    string targetUser;
+    int idx = -1;
+    while (idx == -1){
+        cout << "\nEnter Worker username to adjust (or '0' to cancel): ";
+        getline(cin, targetUser);
+        if (targetUser == "0"){ return; }
+
+        for (int i = 0; i < userCount; i++){
+            if (usernames[i] == targetUser && roles[i] == "Worker"){
+                idx = i;
+                break;
+            }
+        }
+        if (idx == -1){
+            cout << "Worker not found. Try again!" << endl;
+        }
+    }
+
+    string mode;
+    cout << "Enter '1' to set exact values, '2' to add/subtract deltas, or '0' to cancel: ";
+    getline(cin, mode);
+    while (mode != "1" && mode != "2" && mode != "0"){
+        cout << "Try again! Enter '1' (set), '2' (delta), or '0' (cancel): ";
+        getline(cin, mode);
+    }
+    if (mode == "0"){ return; }
+
+    string ptsInput, payInput;
+    int ptsVal = 0, payVal = 0;
+
+    while (true){
+        cout << (mode == "1" ? "Enter new Rating Points: " : "Enter Rating Points adjustment (e.g. 5 or -5): ");
+        getline(cin, ptsInput);
+        try {
+            ptsVal = stoi(ptsInput);
+            break;
+        } catch (...) {
+            cout << "Invalid integer. Try again!" << endl;
+        }
+    }
+
+    while (true){
+        cout << (mode == "1" ? "Enter new Payout (PKR): " : "Enter Payout adjustment (e.g. 500 or -250): ");
+        getline(cin, payInput);
+        try {
+            payVal = stoi(payInput);
+            break;
+        } catch (...) {
+            cout << "Invalid integer. Try again!" << endl;
+        }
+    }
+
+    int newPoints = (mode == "1") ? ptsVal : ratingPoints[idx] + ptsVal;
+    int newPayout = (mode == "1") ? payVal : payout[idx] + payVal;
+    if (newPayout < 0){ newPayout = 0; }
+
+    adjustWorkerAccountStats(ratingPoints[idx], payout[idx], newPoints, newPayout);
+    saveAccounts();
+
+    cout << "\nUpdated '" << usernames[idx] << "' -> Rating Points: "
+         << ratingPoints[idx] << ", Payout: " << payout[idx] << " PKR" << endl;
 }
 
 void adminMenu(int userIndex) {
@@ -1518,8 +1669,7 @@ void adminMenu(int userIndex) {
                 adminViewComplaints();
                 break;
             case 5:
-                // TODO (Turn 6 - Momin): Adjust worker rating points / payout
-                cout << "\nWorker stats adjustment coming soon (Turn 6)!" << endl;
+                adminModifyWorkerStats();
                 break;
             case 6:
                 cout << "\nLogging out of Admin panel..." << endl;
