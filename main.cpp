@@ -37,6 +37,7 @@ int complaintCount = 0;
 //prototype functions
 string encryptPassword(string password, int index = 0);
 bool hasSpaceOrComma(string text);
+bool isSafePassword(string pass);
 void saveAccounts();
 void loadAccounts();
 void signUp();
@@ -132,6 +133,17 @@ bool hasSpaceOrComma(string text) {
     return false;
 }
 
+// Ensures password is 8+ printable chars without spaces, commas, or ')' (since ')' + 3 becomes ',')
+bool isSafePassword(string pass) {
+    if (pass.length() < 8) { return false; }
+    for (int i = 0; i < (int)pass.length(); i++) {
+        if (pass[i] < 33 || pass[i] > 122 || pass[i] == ',' || pass[i] == ')') {
+            return false;
+        }
+    }
+    return true;
+}
+
 void saveAccounts() {
     //writes updated data from RAM into csv files
     ofstream f("accounts.csv");
@@ -152,6 +164,7 @@ void loadAccounts() {
         string line;
 
         while (getline(f, line) && userCount < MAX_USERS) {
+            if (line.empty() == false && line.back() == '\r') { line.pop_back(); }
             string temp_isApproved, temp_tasksDone, temp_ratingPoints, temp_payout; //use temp string for vars that need to be typeconverted to int for int arrays
             if (line.empty()) continue;
             stringstream ss(line);
@@ -199,8 +212,8 @@ void signUp(){
         bool unique = false;
         while (unique == false){
             cout << "Enter a unique username: "; getline(cin, temp_username);
-            if (temp_username.empty() || hasSpaceOrComma(temp_username)){ //check for spaces or commas
-                cout << "Username cannot be empty or contain spaces/commas! Try again." << endl;
+            if (temp_username.empty() || hasSpaceOrComma(temp_username) || temp_username == "0"){ //check for empty, '0', spaces, or commas
+                cout << "Username cannot be empty, '0', or contain spaces/commas! Try again." << endl;
             }
             else{ //check for uniqueness
                 int i = 0; bool found = false;
@@ -225,8 +238,8 @@ void signUp(){
         // password input and validation
         cout << "Enter a secure password (min 8 chars, no spaces/commas): "; getline(cin, temp_password);
         bool changeUsername = false; //allows exiting incorrect password loop to update username in prev step
-        while ((temp_password.length() < 8 || hasSpaceOrComma(temp_password)) && changeUsername == false){
-            cout << "Password must be at least 8 characters with no spaces/commas!" << endl;
+        while (isSafePassword(temp_password) == false && changeUsername == false){
+            cout << "Password must be 8+ standard chars with no spaces, commas, or ')'!" << endl;
             string temp_choice;
             cout << "Enter '1' to try again, '2' to change username, or '3' to exit sign up: "; getline(cin, temp_choice);
             while (temp_choice != "1" && temp_choice != "2" && temp_choice != "3"){
@@ -244,7 +257,7 @@ void signUp(){
             }
         }
 
-        if (temp_password.length() >= 8 && hasSpaceOrComma(temp_password) == false){
+        if (isSafePassword(temp_password) == true){
             credentialsDone = true; //exits main loop
         }
     }
@@ -275,7 +288,7 @@ void signUp(){
         if (temp_role == "1"){
             string temp_reg, temp_hostel, temp_room;
             cout << "Enter your 7-digit Reg #: "; getline(cin, temp_reg);
-            while (temp_reg.length() != 7 || hasSpaceOrComma(temp_reg)){
+            while (temp_reg.length() != 7 || isValidInt(temp_reg) == false || temp_reg[0] == '-'){
                 cout << "Try again!\nEnter your 7-digit Reg #: "; getline(cin, temp_reg);
             }
 
@@ -283,12 +296,13 @@ void signUp(){
             while (temp_hostel != "1" && temp_hostel != "2" && temp_hostel != "3" && temp_hostel != "4" &&
                    temp_hostel != "5" && temp_hostel != "6" && temp_hostel != "7" && temp_hostel != "8" &&
                    temp_hostel != "9" && temp_hostel != "10" && temp_hostel != "11" && temp_hostel != "12" &&
-                   temp_hostel != "13" && temp_hostel != "14" && temp_hostel != "GH" && temp_hostel != "gh" &&
-                   temp_hostel != "PL" && temp_hostel != "pl"){
+                   temp_hostel != "13" && temp_hostel != "14" &&
+                   temp_hostel != "GH" && temp_hostel != "gh" && temp_hostel != "Gh" && temp_hostel != "gH" &&
+                   temp_hostel != "PL" && temp_hostel != "pl" && temp_hostel != "Pl" && temp_hostel != "pL"){
                 cout << "Try again!\nEnter your Hostel (1-14 or GH or PL): "; getline(cin, temp_hostel);
             }
-            if (temp_hostel == "gh") temp_hostel = "GH";
-            if (temp_hostel == "pl") temp_hostel = "PL";
+            if (temp_hostel == "gh" || temp_hostel == "Gh" || temp_hostel == "gH") temp_hostel = "GH";
+            if (temp_hostel == "pl" || temp_hostel == "Pl" || temp_hostel == "pL") temp_hostel = "PL";
 
             cout << "Enter your Room # (e.g. B-05): "; getline(cin, temp_room);
             while (temp_room.empty() || hasSpaceOrComma(temp_room)){
@@ -612,6 +626,7 @@ void loadTasks(){
     if (f.is_open()){
         string line; //temp var that holds the line being iterated over
         while (getline(f, line) && taskCount < MAX_TASKS){
+            if (line.empty() == false && line.back() == '\r') { line.pop_back(); }
             //copies tasks.csv to local parallel arrays by iterating row by row and splitting lines
             //directly copy to array index using getline for string arrays; however, first copies to string variable, then casts type to int, and only then copies to int arrays
             string temp_taskUrgency, temp_allowedHours, temp_taskRating;
@@ -705,6 +720,7 @@ void loadComplaints() {
         string line;
 
         while (getline(f, line) && complaintCount < MAX_COMPLAINTS) {
+            if (line.empty() == false && line.back() == '\r') { line.pop_back(); }
             if (line.empty()) continue;
             stringstream ss(line);
             getline(ss, complaintID[complaintCount], ',');
@@ -1460,9 +1476,9 @@ void adminCreateAdmin(){
     }
 
     cout << "Enter secure password (min 8 chars, no spaces/commas, or '0' to cancel): "; getline(cin, temp_password);
-    while (temp_password.length() < 8 || hasSpaceOrComma(temp_password)){
+    while (isSafePassword(temp_password) == false){
         if (temp_password == "0"){ return; }
-        cout << "Password must be at least 8 chars with no spaces/commas! Try again (or '0' to cancel): "; getline(cin, temp_password);
+        cout << "Password must be 8+ standard chars with no spaces, commas, or ')'! Try again (or '0' to cancel): "; getline(cin, temp_password);
     }
 
     usernames[userCount] = temp_username;

@@ -1,5 +1,11 @@
 # GIKI FixIt — Hostel Maintenance Portal
 
+![Language](https://img.shields.io/badge/Language-C%2B%2B-00599C?style=flat-square&logo=cplusplus&logoColor=white)
+![Course](https://img.shields.io/badge/Course-CS--101%20Fall%202026-1F6FEB?style=flat-square)
+![Institution](https://img.shields.io/badge/Institution-GIKI-0A3D62?style=flat-square)
+![Storage](https://img.shields.io/badge/Storage-CSV%20Files-2E8B57?style=flat-square)
+![Roles](https://img.shields.io/badge/Roles-Student%20%7C%20Worker%20%7C%20Admin-6F42C1?style=flat-square)
+
 A C++ console-based hostel maintenance and complaint management system built for **GIKI** hostels (`H1`–`H14`, `GH`, and `PL`) as a **CS-101 (Computing & AI, Fall 2026)** semester project. All data is stored persistently in CSV files with separate portals for **Students**, **Workers**, and **Admins**.
 
 ---
@@ -26,9 +32,9 @@ A C++ console-based hostel maintenance and complaint management system built for
 
 ### Student Portal
 1. **Create Task:** Select a category, enter a description (`1–20` words, counted via pointer), and choose urgency (`1–3`). Deadlines are set automatically using `allowedHours = (8 - 2 * urgency) * 24` (`1` → 144h, `2` → 96h, `3` → 48h), and the creation date (`DD-MM-YYYY`) is recorded with `<ctime>`.
-2. **View Created Tasks:** Displays all tasks submitted by the student in a formatted table along with a summary count (`Total`, `Pending`, `In-Progress`, `Completed`).
+2. **View Created Tasks & Rate Completed Tasks:** Displays all tasks submitted by the student (`displayStudentTasks()`) in a formatted table along with a summary count (`Total`, `Pending`, `Active`, `Completed`). If any completed task is still unrated, prompts right away to rate it (`1–5` stars), automatically refreshing the assigned worker's rating points and payout.
 3. **Register Complaint:** File a feedback complaint (`C#...`, `1–30` words) linked to one of the student's own tasks for Admin review.
-4. **Rate Completed Task:** Rate unrated `Completed` tasks from `1` to `5` stars, automatically refreshing the assigned worker's rating points and payout.
+4. **Return to Main Menu:** Logs out of the Student Portal back to the main menu.
 
 ### Worker Portal
 1. **My Active / Completed Tasks:** View assigned tasks and mark `Active` tasks as `Completed` (recording the completion date via `<ctime>`).
