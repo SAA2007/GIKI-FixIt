@@ -12,6 +12,7 @@
 
 using namespace std;
 
+
 //create parallel arrays for accounts.csv
 const int MAX_USERS = 100;
 string usernames[MAX_USERS], passwords[MAX_USERS], roles[MAX_USERS], regOrSkill[MAX_USERS], hostel[MAX_USERS], room[MAX_USERS];
@@ -48,7 +49,7 @@ string getCurrentDate();
 int dateToDays(string dateStr);
 void updateTaskStatus(string* statusPtr, string newStatus);
 void createTask(int userIndex);
-void viewStudentTasks(int userIndex);
+void displayStudentTasks(int userIndex);
 void rateTask(int userIndex);
 void saveTasks();
 void loadTasks();
@@ -78,9 +79,7 @@ int main() {
     cout << "Welcome to GIKI FixIt!" << endl;
 
     // first time setup: create first admin if no accounts exist
-    loadAccounts(); //call loadAccounts to update userCount var
-    loadTasks();
-    loadComplaints();
+    loadAccounts();
     if (userCount == 0) {
         signUp();
     }
@@ -134,8 +133,9 @@ bool hasSpaceOrComma(string text) {
 }
 
 void saveAccounts() {
-    //writes updated data from RAM into db files; userCount is a global var
+    //writes updated data from RAM into csv files
     ofstream f("accounts.csv");
+
     if (f.is_open()) {
         for (int i = 0; i < userCount; i++) {
             f << usernames[i] << "," << passwords[i] << "," << roles[i] << "," << regOrSkill[i] << "," << hostel[i] << "," << room[i] << "," << isApproved[i] << "," << tasksDone[i] << "," << ratingPoints[i] << "," << payout[i] << "\n";
@@ -152,7 +152,7 @@ void loadAccounts() {
         string line;
 
         while (getline(f, line) && userCount < MAX_USERS) {
-            string temp_isApproved, temp_tasksDone, temp_ratingPoints, temp_payout; //use a temporary string for vars that need to be typeconverted to int for int arrays
+            string temp_isApproved, temp_tasksDone, temp_ratingPoints, temp_payout; //use temp string for vars that need to be typeconverted to int for int arrays
             if (line.empty()) continue;
             stringstream ss(line);
             getline(ss, usernames[userCount], ',');
@@ -179,20 +179,17 @@ void loadAccounts() {
 }
 
 void signUp(){
-
-    // loading existing accounts from database
     loadAccounts();
+
     if (userCount >= MAX_USERS) {
         cout << "User database is full! Contact Admin." << endl;
         return;
     }
 
-    // checking if first user; userCount global var alr updated to number of users in loadAccounts()
     if (userCount == 0){
         cout << "Signing up as admin!" << endl;
     }
 
-    // declarations
     string temp_username, temp_password, temp_role;
     bool credentialsDone = false;
 
@@ -201,12 +198,12 @@ void signUp(){
         // username input and validation
         bool unique = false;
         while (unique == false){
-            int i = 0; bool found = false;
             cout << "Enter a unique username: "; getline(cin, temp_username);
-            if (temp_username.empty() || hasSpaceOrComma(temp_username)){
+            if (temp_username.empty() || hasSpaceOrComma(temp_username)){ //check for spaces or commas
                 cout << "Username cannot be empty or contain spaces/commas! Try again." << endl;
             }
-            else{
+            else{ //check for uniqueness
+                int i = 0; bool found = false;
                 while (i < userCount && found == false){
                     if (temp_username == usernames[i]){
                         found = true;
@@ -219,26 +216,26 @@ void signUp(){
                     cout << "Username already taken! Try again." << endl;
                 }
                 if (i == userCount && found == false){
-                    usernames[userCount] = temp_username;
+                    usernames[userCount] = temp_username; //update username to RAM
                     unique = true;
                 }
             }
         }
 
-        //password input and validation
+        // password input and validation
         cout << "Enter a secure password (min 8 chars, no spaces/commas): "; getline(cin, temp_password);
-        bool changeUsername = false;
+        bool changeUsername = false; //allows exiting incorrect password loop to update username in prev step
         while ((temp_password.length() < 8 || hasSpaceOrComma(temp_password)) && changeUsername == false){
-            string pwChoice;
             cout << "Password must be at least 8 characters with no spaces/commas!" << endl;
-            cout << "Enter '1' to try again, '2' to change username, or '3' to exit sign up: "; getline(cin, pwChoice);
-            while (pwChoice != "1" && pwChoice != "2" && pwChoice != "3"){
-                cout << "Try again (1/2/3): "; getline(cin, pwChoice);
+            string temp_choice;
+            cout << "Enter '1' to try again, '2' to change username, or '3' to exit sign up: "; getline(cin, temp_choice);
+            while (temp_choice != "1" && temp_choice != "2" && temp_choice != "3"){
+                cout << "Try again! Enter '1' to try again, '2' to change username, or '3' to exit sign up: "; getline(cin, temp_choice);
             }
-            if (pwChoice == "1"){
+            if (temp_choice == "1"){
                 cout << "Enter a secure password: "; getline(cin, temp_password);
             }
-            else if (pwChoice == "2"){
+            else if (temp_choice == "2"){
                 changeUsername = true; // exits password loop and repeats outer username loop
             }
             else{
@@ -248,10 +245,10 @@ void signUp(){
         }
 
         if (temp_password.length() >= 8 && hasSpaceOrComma(temp_password) == false){
-            credentialsDone = true;
+            credentialsDone = true; //exits main loop
         }
     }
-    passwords[userCount] = encryptPassword(temp_password);
+    passwords[userCount] = encryptPassword(temp_password); //update encrypted password to RAM
 
     // filling in rest for admin
     if (userCount == 0){
@@ -265,7 +262,7 @@ void signUp(){
         payout[0] = 0;
     }
 
-    // filling in for rest of other users
+    // filling in rest for other users
     else{
 
         // role
@@ -274,7 +271,7 @@ void signUp(){
             cout << "Try again!\nEnter '1' for student or '2' for worker: "; getline(cin, temp_role);
         }
 
-        // student
+        // rest for student
         if (temp_role == "1"){
             string temp_reg, temp_hostel, temp_room;
             cout << "Enter your 7-digit Reg #: "; getline(cin, temp_reg);
@@ -282,7 +279,7 @@ void signUp(){
                 cout << "Try again!\nEnter your 7-digit Reg #: "; getline(cin, temp_reg);
             }
 
-            cout << "Enter your Hostel (1-14 or GH or PL): "; getline(cin, temp_hostel); // GH is girls Hostel, and PL is Parents Lodge
+            cout << "Enter your Hostel (1-14 or GH or PL): "; getline(cin, temp_hostel);
             while (temp_hostel != "1" && temp_hostel != "2" && temp_hostel != "3" && temp_hostel != "4" &&
                    temp_hostel != "5" && temp_hostel != "6" && temp_hostel != "7" && temp_hostel != "8" &&
                    temp_hostel != "9" && temp_hostel != "10" && temp_hostel != "11" && temp_hostel != "12" &&
@@ -293,7 +290,7 @@ void signUp(){
             if (temp_hostel == "gh") temp_hostel = "GH";
             if (temp_hostel == "pl") temp_hostel = "PL";
 
-            cout << "Enter your Room #: "; getline(cin, temp_room);
+            cout << "Enter your Room # (e.g. B-05): "; getline(cin, temp_room);
             while (temp_room.empty() || hasSpaceOrComma(temp_room)){
                 cout << "Try again!\nEnter your Room #: "; getline(cin, temp_room);
             }
@@ -308,7 +305,7 @@ void signUp(){
             payout[userCount] = 0;
         }
 
-        // worker
+        // rest for worker
         else{
             string temp_skill;
             cout << "\nSelect your speciality. '1' for Plumbing, '2' for Electrical, '3' for Carpentry, '4' for Network, or '5' for HVAC expertise: "; getline(cin, temp_skill);
@@ -329,24 +326,20 @@ void signUp(){
         }
     }
 
-    userCount++; //update total number of users
+    userCount++; //update userCount for the loop inside saveAccounts
 
-    saveAccounts();
+    saveAccounts(); //update csv files from RAM
     cout << "\nAccount created successfully!" << endl;
 }
 
 void signIn() {
-
-    // loading accounts
     loadAccounts();
 
     // login loop
-    bool successful = false;
-    int i = 0;
+    int i = 0; bool successful = false;
     while (successful == false){
         string temp_username, temp_password;
-        bool found = false;
-        i = 0;
+        i=0; bool found = false;
 
         cout << "Enter your username: "; getline(cin, temp_username);
 
@@ -370,7 +363,7 @@ void signIn() {
                 successful = true;
             }
             else{
-                cout << "\nPassword incorrect!" << endl << endl;
+                cout << "\nPassword incorrect!\n\n";
             }
         }
 
@@ -388,11 +381,11 @@ void signIn() {
         }
     }
 
-    // checking if pending approval
+    // checking if pending approval; if pending approval, dont route to menu
     if (isApproved[i] == 0){
         cout << "Account pending approval." << endl;
     }
-    // calling menu
+    // route user to relevant menu
     else{
         if (roles[i] == "Student"){
             studentMenu(i);
@@ -407,12 +400,14 @@ void signIn() {
 }
 
 
-void viewStudentTasks(int userIndex) {
+void displayStudentTasks(int userIndex) {
     loadTasks();
 
     int temp_count = 0;
-    int pendingCount = 0, inProgressCount = 0, completedCount = 0;
+    //initialize variables for task stats underneath table
+    int pendingCount = 0, activeCount = 0, completedCount = 0;
 
+    //print in tabular format
     cout << "\n----------------------------------------------------------------------------------------------------------------" << endl;
     cout << left
          << setw(6)  << "ID"
@@ -444,7 +439,7 @@ void viewStudentTasks(int userIndex) {
 
             temp_count++;
             if (taskStatus[i] == "Pending") pendingCount++;
-            else if (taskStatus[i] == "In-Progress" || taskStatus[i] == "Active") inProgressCount++;
+            else if (taskStatus[i] == "In-Progress" || taskStatus[i] == "Active") activeCount++;
             else if (taskStatus[i] == "Completed") completedCount++;
         }
     }
@@ -453,30 +448,80 @@ void viewStudentTasks(int userIndex) {
 
     if (temp_count == 0) {
         cout << "You haven't created any tasks yet." << endl;
-    } else {
+    } else { //display stats
         cout << "Summary -> Total: " << temp_count
              << " | Pending: " << pendingCount
-             << " | In-Progress: " << inProgressCount
+             << " | Active: " << activeCount
              << " | Completed: " << completedCount << endl;
     }
 }
 
-// Pointer-based word counter; returns -1 if a comma is found (to protect tasks.csv)
-int countWords(const char* ptr){
-    int words = 0;
-    while (*ptr != '\0'){ // loop until null terminator at end of C-string
-        if (*ptr == ','){ return -1; } // comma breaks CSV format
-        if (*ptr != ' ' && *ptr != '\t' && (*(ptr + 1) == ' ' || *(ptr + 1) == '\t' || *(ptr + 1) == '\0')){
-            words++; // count word whenever a char is right before space, tab, or end
-        }
-        ptr++; // move pointer to next character
-    }
-    return words;
-}
+void rateTask(int userIndex){
+    loadTasks();
+    loadAccounts();
 
-// Updates task status in place using a pointer
-void updateTaskStatus(string* statusPtr, string newStatus){
-    *statusPtr = newStatus;
+    //dont prompt if student has no completed unrated tasks
+    int temp_count = 0;
+    for (int i=0; i<taskCount; i++){
+        if (studentUsername[i] == usernames[userIndex] && taskStatus[i] == "Completed" && taskRating[i] == 0){
+            temp_count++;
+            break;
+        }
+    }
+
+    if (temp_count != 0){
+        string temp_rateTask;
+        cout << "\nEnter '1' if you want to rate an above completed task or '2' to exit: "; getline(cin, temp_rateTask);
+        while (temp_rateTask != "1" && temp_rateTask != "2"){
+            cout << "Try again!\nEnter '1' if you want to rate a completed task listed above or '2' to Exit: "; getline(cin, temp_rateTask);
+            cout << endl;
+        }
+
+        if (temp_rateTask == "1"){
+            string temp_taskID;
+            int matchedIndex = -1; //placehold value
+            bool taskID_found = false;
+            while (taskID_found == false){
+                cout << "Enter the TaskID (e.g. #1) to rate or '0' to cancel: "; getline(cin, temp_taskID);
+                if (temp_taskID == "0"){ return; }
+                if (temp_taskID.empty() == false && temp_taskID[0] != '#'){ temp_taskID = "#" + temp_taskID; } //compensate missed '#' sign
+
+                for (int i=0; i<taskCount; i++){
+                    if (taskID[i] == temp_taskID && studentUsername[i] == usernames[userIndex] && taskStatus[i] == "Completed" && taskRating[i] == 0){
+                        taskID_found = true;
+                        matchedIndex = i; //update matched index
+                        break;
+                    }
+                }
+
+                if (taskID_found == false){
+                    cout << "Invalid TaskID, not completed yet, or already rated. Try again!" << endl;
+                }
+            }
+
+            string temp_ratingStr;
+            cout << "Enter your rating for the task (1-5): "; getline(cin, temp_ratingStr);
+            while (temp_ratingStr != "1" && temp_ratingStr != "2" && temp_ratingStr != "3" && temp_ratingStr != "4" && temp_ratingStr != "5"){
+                cout << "Try again! Enter a rating from 1 to 5: "; getline(cin, temp_ratingStr);
+            }
+
+            //update task rating (of the task with the matched index)
+            taskRating[matchedIndex] = stoi(temp_ratingStr);
+            saveTasks();
+
+            for (int w=0; w<userCount; w++){ //refresh assigned worker stats in accounts.csv
+                if (usernames[w] == workerUsername[matchedIndex]){
+                    int dummyDone = 0, dummyAgg = 0, dummyPay = 0;
+                    calculateWorkerStats(w, dummyDone, dummyAgg, dummyPay); //calc workerstats for the worker with dummy placeholder pass by reference vars
+                    break;
+                }
+            }
+
+            cout << "\nThank you! Task " << taskID[matchedIndex] << " rated " << taskRating[matchedIndex] << "/5." << endl;
+        }
+    } else {
+        cout << "You have no completed unrated tasks to rate." << endl;
+    }
 }
 
 void createTask(int userIndex){
@@ -596,6 +641,24 @@ void loadTasks(){
     }
 }
 
+// Pointer-based word counter; returns -1 if a comma is found (to protect tasks.csv)
+int countWords(const char* ptr){
+    int words = 0;
+    while (*ptr != '\0'){ // loop until null terminator at end of C-string
+        if (*ptr == ','){ return -1; } // comma breaks CSV format
+        if (*ptr != ' ' && *ptr != '\t' && (*(ptr + 1) == ' ' || *(ptr + 1) == '\t' || *(ptr + 1) == '\0')){
+            words++; // count word whenever a char is right before space, tab, or end
+        }
+        ptr++; // move pointer to next character
+    }
+    return words;
+}
+
+// Updates task status in place using a pointer
+void updateTaskStatus(string* statusPtr, string newStatus){
+    *statusPtr = newStatus;
+}
+
 // Gets today's date from system clock as DD-MM-YYYY
 string getCurrentDate() {
     time_t now = time(0); // current time in seconds
@@ -679,7 +742,7 @@ void submitComplaint(int userIndex) {
         return;
     }
 
-    viewStudentTasks(userIndex);
+    displayStudentTasks(userIndex);
 
     string targetTaskID;
     bool validTask = false;
@@ -732,98 +795,28 @@ void submitComplaint(int userIndex) {
     cout << "\nComplaint " << complaintID[complaintCount - 1] << " submitted successfully for admin review!" << endl;
 }
 
-void rateTask(int userIndex) {
-    loadTasks();
-    loadAccounts();
-
-    int unratedCount = 0;
-    cout << "\n--------------------------------------------------------------------------------" << endl;
-    cout << left
-         << setw(6)  << "ID"
-         << setw(13) << "Type"
-         << setw(14) << "Worker"
-         << setw(13) << "Completed"
-         << "Description" << endl;
-    cout << "--------------------------------------------------------------------------------" << endl;
-
-    for (int i = 0; i < taskCount; i++) { // show completed tasks not yet rated (taskRating == 0)
-        if (studentUsername[i] == usernames[userIndex] && taskStatus[i] == "Completed" && taskRating[i] == 0) {
-            cout << left
-                 << setw(6)  << taskID[i]
-                 << setw(13) << taskType[i]
-                 << setw(14) << workerUsername[i]
-                 << setw(13) << dateCompleted[i]
-                 << taskDesc[i] << endl;
-            unratedCount++;
-        }
-    }
-    cout << "--------------------------------------------------------------------------------" << endl;
-
-    if (unratedCount == 0) {
-        cout << "You have no completed unrated tasks right now." << endl;
-        return;
-    }
-
-    string temp_taskID;
-    int matchedIndex = -1;
-    while (matchedIndex == -1) {
-        cout << "\nEnter the Task ID to rate (e.g. #1) or '0' to cancel: "; getline(cin, temp_taskID);
-        if (temp_taskID == "0") { cout << "Rating cancelled." << endl; return; }
-        if (temp_taskID.empty() == false && temp_taskID[0] != '#') { temp_taskID = "#" + temp_taskID; }
-
-        for (int i = 0; i < taskCount; i++) {
-            if (taskID[i] == temp_taskID && studentUsername[i] == usernames[userIndex] &&
-                taskStatus[i] == "Completed" && taskRating[i] == 0) {
-                matchedIndex = i;
-                break;
-            }
-        }
-        if (matchedIndex == -1) { cout << "Invalid Task ID, not completed yet, or already rated. Try again." << endl; }
-    }
-
-    string temp_ratingStr;
-    cout << "Rate the worker from 1 to 5 stars: "; getline(cin, temp_ratingStr);
-    while (temp_ratingStr != "1" && temp_ratingStr != "2" && temp_ratingStr != "3" &&
-           temp_ratingStr != "4" && temp_ratingStr != "5") {
-        cout << "Try again! Enter a rating from 1 to 5: "; getline(cin, temp_ratingStr);
-    }
-
-    taskRating[matchedIndex] = stoi(temp_ratingStr);
-    saveTasks();
-
-    for (int w = 0; w < userCount; w++) { // refresh assigned worker's stats in accounts.csv
-        if (usernames[w] == workerUsername[matchedIndex]) {
-            int dummyDone = 0, dummyAgg = 0, dummyPay = 0;
-            calculateWorkerStats(w, dummyDone, dummyAgg, dummyPay);
-            break;
-        }
-    }
-
-    cout << "\nThank you! Task " << taskID[matchedIndex] << " rated " << taskRating[matchedIndex] << "/5." << endl;
-}
-
 void studentMenu(int userIndex) {
     cout << "\nWelcome Student: " << usernames[userIndex] << endl;
 
     string temp_option;
 
     do {
-        cout << "\nEnter '1' to create a task, '2' to display created tasks, '3' to register a complaint, '4' to rate a completed task, or '5' to return to main menu: "; getline(cin, temp_option);
-        while (temp_option != "1" && temp_option != "2" && temp_option != "3" && temp_option != "4" && temp_option != "5"){
-            cout << "Try again!\nEnter '1' to create a task, '2' to display created tasks, '3' to register a complaint, '4' to rate a completed task, or '5' to return to main menu: "; getline(cin, temp_option);
+        cout << "\nEnter '1' to create a task, '2' to display created tasks, '3' to register a complaint, or '4' to return to main menu: "; getline(cin, temp_option);
+        while (temp_option != "1" && temp_option != "2" && temp_option != "3" && temp_option != "4"){
+            cout << "Try again!\nEnter '1' to create a task, '2' to display created tasks, '3' to register a complaint, or '4' to return to main menu: "; getline(cin, temp_option);
         }
         cout << endl;
 
         if (temp_option == "1"){
             createTask(userIndex);
         } else if (temp_option == "2") {
-            viewStudentTasks(userIndex);
+            displayStudentTasks(userIndex);
+
+            rateTask(userIndex);
         } else if (temp_option == "3") {
             submitComplaint(userIndex);
-        } else if (temp_option == "4") {
-            rateTask(userIndex);
         }
-    } while (temp_option != "5");
+    } while (temp_option != "4");
 
 }
 
